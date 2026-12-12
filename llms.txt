@@ -1,0 +1,23 @@
+# NewsMAN Go SDK
+
+> Go module (Go 1.23+, no dependencies) for the NewsMAN API V2: email, SMS and WhatsApp marketing - lists, subscribers, segments, newsletters, transactional messages, imports, ecommerce remarketing, webhooks and OAuth. It ships a command line tool (`newsman`), an MCP server (`newsman mcp`) and the same tools as Go functions (package `agent`).
+
+Install with `go get github.com/Newsman/newsman-sdk-go`; the package is named `newsman`. Create a client with `newsman.New("<user id>-<api key>")` and call `client.<Namespace>.<Method>(ctx, newsman.<Namespace><Method>Params{...})`, for example `client.List.All(ctx)`. Method names are the API names in Go's spelling (`subscriber.saveSubscribe` is `client.Subscriber.SaveSubscribe` with `newsman.SubscriberSaveSubscribeParams`); optional parameters are `newsman.Opt[T]` (`newsman.Value(v)`, `newsman.Null[T]()`, `newsman.Any(v)`); answers are `newsman.Result` (raw JSON: `Decode`, `Map`, `List`, `String`, `Int`); errors are `*newsman.APIError`, `*newsman.TransportError` and others, checked with `errors.As` and `errors.Is`. Operation names and parameters must be looked up, not guessed: run `newsman list-methods` and `newsman describe <namespace.method>`, or `go doc`.
+
+## Documentation
+
+- [README](https://raw.githubusercontent.com/Newsman/newsman-sdk-go/main/README.md): install, first call, paging, errors, settings, the helpers, the command line tool
+- [Notes for AI agents](https://raw.githubusercontent.com/Newsman/newsman-sdk-go/main/AGENTS.md): calling conventions, helpers, traps, safety rules, the command line tool, the MCP server and the agent tools
+- [Guide](https://raw.githubusercontent.com/Newsman/newsman-sdk-go/main/docs/README.md): one page per subject - subscribers, messages, ecommerce, webhooks, OAuth, concurrency, data work, command line, AI agents, testing, Go versions and the network
+
+## API reference
+
+- [Reference pages of the SDK](https://raw.githubusercontent.com/Newsman/newsman-sdk-go/main/docs/reference/README.md): one page per namespace; each operation with its Go call, parameters, answer, error codes and what was seen in practice
+- [Package documentation](https://pkg.go.dev/github.com/Newsman/newsman-sdk-go): the doc comments of every method and params struct
+- [NewsMAN API V2 documentation](https://api.newsman.app/docs/en): every operation, by namespace
+- [OpenAPI description](https://api.newsman.app/docs/spec/en): the machine-readable source the SDK is generated from
+
+## Optional
+
+- `reference.Describe(id)` from package `github.com/Newsman/newsman-sdk-go/reference`: summary, parameters, answer, error codes, rate limit, paging and notes of an operation, as data
+- `newsman.OperationInfo(id)`: Go name, HTTP method, parameters, effect and rate limit of an operation

@@ -1,0 +1,7 @@
+/.env.local
+/coverage.out
+/dist/
+*.swp
+/.idea/
+/newsman
+/_docscheck*/
