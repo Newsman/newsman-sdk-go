@@ -5,6 +5,29 @@ All notable changes to this module are written here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html); see "Versions" in the
 [README](README.md) for what that covers.
 
+## 1.1.0 - 2026-12-15
+
+Follows the current NewsMAN API description (218 operations).
+
+### Added
+
+- `list.getSubscriberTags`: the names of the tags saved for the subscribers of a list. The API
+  did not answer it yet when this version came out (see its note in the reference).
+- `whatsapp.sendAudio`, `whatsapp.sendDocument`, `whatsapp.sendImage`, `whatsapp.sendSticker`
+  and `whatsapp.sendVideo`.
+- `webhook.setListWebhook` takes the optional `webhook_whatsapp_url`,
+  `webhook_whatsapp_secret` and `webhook_secret` (deprecated by NewsMAN);
+  `webhook.getListWebhook` returns them.
+
+### Changed
+
+- `remarketing.saveOrders` and `remarketing.saveOrdersFromXML` now have a rate limit: 30
+  calls a minute together. The client-side rate limiter follows it.
+- The answers of `integration.getIntegrationMapping` and `integration.getListIntegrationSetup`
+  describe the `object` setting type and `metadata`.
+- The reference lists the errors NewsMAN added to several operations, such as code 124 for a
+  tag name that starts with `tag_`.
+
 ## 1.0.0 - 2026-12-12
 
 First version.

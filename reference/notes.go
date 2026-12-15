@@ -74,6 +74,10 @@ var notes = map[string][]string{
 		"The count is a little behind: it was seen to give a few less than subscriber.search " +
 			"returns with the status subscribed.",
 	},
+	"list.getSubscriberTags": {
+		"In NewsMAN's reference, but the API answered \"Unknown method\" (code 404) when this SDK " +
+			"version came out. Check that it answers before you rely on it.",
+	},
 	"transactional.messageSend": {
 		"message.attachments is a list of {name, content_type, content} and message.images a list " +
 			"of {name, cid, content_type, content}, with content in base64; the HTML shows an image " +

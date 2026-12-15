@@ -360,17 +360,23 @@ type AutomationAllParams struct {
 	// `segment_add` - `segment_remove` - `productalert_stock` - `productalert_price`.
 	// Required.
 	Type string `newsman:"type"`
-	// Status (API name status, a bool, an integer or text): Status of workflow can be: - `all`
-	// - all workflows - `0` - inactive - `1` - active.
+	// Status (API name status, a bool, an integer or text): Status of workflow can be
+	// (case-insensitive): - `all`, `any`, `null` or empty - all workflows - `0`, `false` or
+	// `inactive` - inactive workflows - `1`, `true`, `active` or any other value - active
+	// workflows.
 	// Required.
 	Status any `newsman:"status"`
 	// StartDate (API name start_date, a bool or text): Start of the period between which the
-	// workflow was updated.
+	// workflow was updated: a date (YYYY-MM-DD, optionally with a time) or a Unix timestamp. A
+	// value made only of digits is read as a timestamp. False, null, 0 or empty - no limit.
+	// Any other value is refused (error 137).
 	// Required.
 	// A time.Time is accepted and sent as "2006-01-02 15:04:05".
 	StartDate any `newsman:"start_date"`
 	// StopDate (API name stop_date, a bool or text): End of the period between which the
-	// workflow was updated.
+	// workflow was updated: a date (YYYY-MM-DD, optionally with a time) or a Unix timestamp. A
+	// date sent as YYYY-MM-DD includes that whole day. A value made only of digits is read as
+	// a timestamp. False, null, 0 or empty - no limit. Any other value is refused (error 137).
 	// Required.
 	// A time.Time is accepted and sent as "2006-01-02 15:04:05".
 	StopDate any `newsman:"stop_date"`
@@ -388,6 +394,7 @@ type AutomationAllParams struct {
 //
 //   - 101: Not allowed for list_id = %s
 //   - 108: List %s has been deleted / Not allowed for list_id = %s
+//   - 137: Invalid date/time
 //   - 13001: Invalid workflow type
 func (a *AutomationAPI) All(ctx context.Context, p AutomationAllParams) (Result, error) {
 	params := make(Params, 6)
@@ -2972,6 +2979,8 @@ type IntegrationGetListIntegrationSetupParams struct {
 // possible keys are the settings that getIntegrationMapping returns for the integration, and a
 // setting that was never saved is left out. The values are returned as they were saved (an
 // optional setting saved as null is null); older ones may be numbers where text was sent.
+// `metadata` comes back as the object that was saved; one saved empty comes back as an empty
+// list.
 //
 // Error codes of this operation (in *APIError.Code):
 //
@@ -3014,8 +3023,12 @@ type IntegrationSaveListIntegrationSetupParams struct {
 	// server ip - `platform_language` - eg: PHP - `platform_language_version` - eg: 8.0 -
 	// `platform_has_products` - whether the website has products (only for `wordpress`): 1 or
 	// any other non-zero number, true, "yes" or "on" for yes; 0, false, "no" or "off" for no.
-	// It is saved as 1 or 0 `pynbooking` and `quicksell` accept only the three required
-	// settings.
+	// It is saved as 1 or 0 - `metadata` - optional, every integration: a JSON object with any
+	// data the plugin needs to keep, for example `{"endpoints": ["/reservation/list/",
+	// "/invoice/list/"]}`. Values may be text, numbers, booleans, null, lists and objects, at
+	// most 5 levels deep and 32 KB as JSON; keys must not be empty, contain a dot or start
+	// with `$`. Each call that sends it replaces the whole saved object; null clears it.
+	// `pynbooking` and `quicksell` accept only the three required settings and `metadata`.
 	// Required.
 	Payload any `newsman:"payload"`
 }
@@ -3237,6 +3250,37 @@ func (a *ListAPI) GetProps(ctx context.Context, p ListGetPropsParams) (Result, e
 	return a.c.call(ctx, "list.getProps", params)
 }
 
+// ListGetSubscriberTagsParams are the parameters of list.getSubscriberTags (GET).
+type ListGetSubscriberTagsParams struct {
+	// ListID (API name list_id, an integer or text): The ID of the list from which to identify
+	// the SMTP account.
+	// Required.
+	ListID any `newsman:"list_id"`
+}
+
+// GetSubscriberTags calls list.getSubscriberTags (GET): Returns the names of the tags saved
+// for the subscribers of a list.
+//
+// Returns the names of the tags saved for the subscribers of a list. It can include tags that
+// no subscriber has any more. The names can be sent as they are to `subscriber.addTags` and
+// `subscriber.removeTags`, except a name that itself starts with `tag_`, which they refuse.
+//
+// Answer: array List of tag names
+//
+// Error codes of this operation (in *APIError.Code):
+//
+//   - 101: Not allowed for list_id = %s / No such list with ID: %s
+//   - 108: List %s has been deleted / Not allowed for list_id = %s
+func (a *ListAPI) GetSubscriberTags(ctx context.Context, p ListGetSubscriberTagsParams) (Result, error) {
+	params := make(Params, 1)
+	if p.ListID == nil {
+		var zero Result
+		return zero, missingField("list.getSubscriberTags", "ListID", "list_id")
+	}
+	params["list_id"] = p.ListID
+	return a.c.call(ctx, "list.getSubscriberTags", params)
+}
+
 // ListGetSubscriberVariablesParams are the parameters of list.getSubscriberVariables (GET).
 type ListGetSubscriberVariablesParams struct {
 	// ListID (API name list_id, an integer or text): The ID of the list for which to get the
@@ -3248,7 +3292,10 @@ type ListGetSubscriberVariablesParams struct {
 // GetSubscriberVariables calls list.getSubscriberVariables (GET): Returns the custom variables
 // for the subscribers of a list.
 //
-// Answer: array Hash array
+// Returns the custom variables for the subscribers of a list. Tags and the variables NewsMAN
+// uses internally are not included; for tags use `list.getSubscriberTags`.
+//
+// Answer: array List of variables, each with its name and type
 //
 // Error codes of this operation (in *APIError.Code):
 //
@@ -3270,8 +3317,11 @@ type ListGetSubscribersParams struct {
 	// subscribers.
 	// Required.
 	ListID any `newsman:"list_id"`
-	// Status (API name status, text): Can be: subscribed, unsubscribed, bounced, spam,
-	// inactivated (lowercase).
+	// Status (API name status, text): The subscribers to return (case-insensitive): -
+	// `subscribed` - subscribed, active and not bounced (the default when the value is empty
+	// or null) - `unsubscribed` - unsubscribed - `bounced` - bounced - `inactivated` -
+	// inactive (the response labels them `inactive`) Any other value is refused with error
+	// 110. Subscribers who reported spam are listed by `download.reported_spam`.
 	// Required.
 	Status string `newsman:"status"`
 	// Since (API name since, null or text): Date since joining the list (>=), UTC date,
@@ -3299,6 +3349,7 @@ type ListGetSubscribersParams struct {
 //
 //   - 101: Not allowed for list_id = %s
 //   - 108: List %s has been deleted / Not allowed for list_id = %s
+//   - 110: Invalid status: use subscribed, unsubscribed, bounced or inactivated
 //   - 137: Invalid date/time
 //   - 801: Database error / Please start from the first page and traverse pages
 //     consecutively. The first page is 0
@@ -3482,13 +3533,16 @@ type ListSubscribersHistoryParams struct {
 	// history.
 	// Required.
 	ListID any `newsman:"list_id"`
-	// Count (API name count, an integer or text): number of entries to return. Use for
-	// pagination. Maximum value is 5000.
+	// Count (API name count, an integer or text): Number of entries to return, a whole number
+	// from 1 to 5000. Any other value is refused (error 12).
 	// Required.
 	Count any `newsman:"count"`
-	// BeforeTimestamp (API name before_timestamp, text): If greater than 0, only entries
-	// before this timestamp (microtime) will de returned. Use for pagination. Example:
-	// 1503058928.0391.
+	// BeforeTimestamp (API name before_timestamp, text): Cursor for paging, newest first. Pass
+	// the `history_id` (recommended) or the `timestamp` of the last entry received; only older
+	// entries are returned. Only the `history_id` pages exactly: with a `timestamp`, entries
+	// written up to about 0.1 ms before it may be skipped. A timestamp is seconds with an
+	// optional fraction (`1503058928`, `1503058928.0391`). Empty, null or 0: start from the
+	// newest entry. Any other value is refused (error 12).
 	// Required.
 	BeforeTimestamp string `newsman:"before_timestamp"`
 }
@@ -3501,14 +3555,15 @@ type ListSubscribersHistoryParams struct {
 // which the action was made, url - the URL of the link on which the action was made,
 // newsletter_subject - the subject the newsletter on which the action was made, date - the
 // date of the action (YYYY-mm-dd HH:ii:ss), action - the type of the action (send, view,
-// click, bounce, spam, unsubscribe), timestamp - the date of the action in microtime timestamp
-// format, should be used for pagination
+// click, bounce, spam, unsubscribe), timestamp - the date of the action as a Unix timestamp
+// with a fraction, history_id - the id of the history entry; both can be used for pagination
 //
 // Error codes of this operation (in *APIError.Code):
 //
 //   - 101: Not allowed for list_id = %s / No such list with ID: %s
 //   - 108: List %s has been deleted / Not allowed for list_id = %s
-//   - 12: Count cannot be higher than 5000
+//   - 12: Count must be between 1 and 5000 / Invalid before_timestamp: use seconds with an
+//     optional fraction, or a history_id
 func (a *ListAPI) SubscribersHistory(ctx context.Context, p ListSubscribersHistoryParams) (Result, error) {
 	params := make(Params, 3)
 	if p.ListID == nil {
@@ -3664,10 +3719,12 @@ type NewsletterAllParams struct {
 	// Optional: left unset, it is not sent.
 	// A time.Time is accepted and sent as "2006-01-02 15:04:05".
 	StopDate Opt[any] `newsman:"stop_date"`
-	// Status (API name status, a bool, an integer or text): Status of newsletter can be: -
-	// `all` - all newsletters - `-1` - cancelled - `0` - unconfirmed (new) - `1` - confirmed -
-	// `2` - sending - `3` - paused - `4` - resumed sending - `5` - sent (finished) - a comma
-	// separated combination of previous statuses, eg: `1,5`.
+	// Status (API name status, a bool, an integer or text): Status of newsletter, as a number
+	// or a word (case-insensitive): - `all` or `any` - all newsletters (also when empty, null
+	// or false) - `-1` or `cancelled` - `0` or `unconfirmed` (new) - `1` or `confirmed` (also
+	// when true) - `2` or `sending` - `3` or `paused` - `4` or `resumed` (resumed sending) -
+	// `5` or `sent` (finished) - a comma separated combination of the above, eg: `1,5` or
+	// `confirmed,sent` Any other value is refused with error 1318.
 	// Optional: left unset, it is not sent.
 	Status Opt[any] `newsman:"status"`
 	// Start (API name start, an integer or text): Optional, for large lists. The page number
@@ -3704,6 +3761,8 @@ type NewsletterAllParams struct {
 //
 //   - 101: Not allowed for list_id = %s
 //   - 108: List %s has been deleted / Not allowed for list_id = %s
+//   - 1318: Invalid status: use -1 to 5 or cancelled, unconfirmed, confirmed, sending,
+//     paused, resumed, sent, comma separated, or all
 func (a *NewsletterAPI) All(ctx context.Context, p NewsletterAllParams) (Result, error) {
 	params := make(Params, 7)
 	if p.ListID == nil {
@@ -3735,6 +3794,8 @@ func (a *NewsletterAPI) All(ctx context.Context, p NewsletterAllParams) (Result,
 //
 //   - 101: Not allowed for list_id = %s
 //   - 108: List %s has been deleted / Not allowed for list_id = %s
+//   - 1318: Invalid status: use -1 to 5 or cancelled, unconfirmed, confirmed, sending,
+//     paused, resumed, sent, comma separated, or all
 func (a *NewsletterAPI) AllCSV(ctx context.Context, p NewsletterAllParams) (string, error) {
 	params := make(Params, 7)
 	if p.ListID == nil {
@@ -4397,13 +4458,16 @@ type NewsletterSubscribersHistoryParams struct {
 	// which to get the history.
 	// Required.
 	NewsletterID any `newsman:"newsletter_id"`
-	// Count (API name count, an integer or text): number of entries to return. Use for
-	// pagination. Maximum value is 5000.
+	// Count (API name count, an integer or text): Number of entries to return, a whole number
+	// from 1 to 5000. Any other value is refused (error 12).
 	// Required.
 	Count any `newsman:"count"`
-	// BeforeTimestamp (API name before_timestamp, text): If greater than 0, only entries
-	// before this timestamp (microtime) will de returned. Use for pagination. Example:
-	// 1503058928.0391.
+	// BeforeTimestamp (API name before_timestamp, text): Cursor for paging, newest first. Pass
+	// the `history_id` (recommended) or the `timestamp` of the last entry received; only older
+	// entries are returned. Only the `history_id` pages exactly: with a `timestamp`, entries
+	// written up to about 0.1 ms before it may be skipped. A timestamp is seconds with an
+	// optional fraction (`1503058928`, `1503058928.0391`). Empty, null or 0: start from the
+	// newest entry. Any other value is refused (error 12).
 	// Required.
 	BeforeTimestamp string `newsman:"before_timestamp"`
 }
@@ -4416,13 +4480,14 @@ type NewsletterSubscribersHistoryParams struct {
 // which the action was made, url - the URL of the link on which the action was made,
 // newsletter_subject - the subject the newsletter on which the action was made, date - the
 // date of the action (YYYY-mm-dd HH:ii:ss), action - the type of the action (send, view,
-// click, bounce, spam, unsubscribe), timestamp - the date of the action in microtime timestamp
-// format, should be used for pagination
+// click, bounce, spam, unsubscribe), timestamp - the date of the action as a Unix timestamp
+// with a fraction, history_id - the id of the history entry; both can be used for pagination
 //
 // Error codes of this operation (in *APIError.Code):
 //
 //   - 131: No such newsletter with ID: %s. / No such newsletter with ID: %s
-//   - 12: Count cannot be higher than 5000
+//   - 12: Count must be between 1 and 5000 / Invalid before_timestamp: use seconds with an
+//     optional fraction, or a history_id
 func (a *NewsletterAPI) SubscribersHistory(ctx context.Context, p NewsletterSubscribersHistoryParams) (Result, error) {
 	params := make(Params, 3)
 	if p.NewsletterID == nil {
@@ -4706,9 +4771,9 @@ type RemarketingSaveOrdersParams struct {
 // website. Only purchases with validated data will be saved. Saving the purchases will be done
 // in the background.
 //
-// **Rate limit:** calls to this method are not counted against any limit.
+// **Rate limit:** 30 calls per minute, counted together with `remarketing.saveOrdersFromXML`.
 //
-// Rate limit: not counted against the account limit.
+// Rate limit: 30 calls per minute, shared with remarketing.saveOrdersFromXML.
 //
 // Answer: One result per order, keyed by order_no. An invalid order without an order_no, or
 // with an order_no that is not accepted (0, "0", a negative or fractional number, true or
@@ -4778,9 +4843,9 @@ type RemarketingSaveOrdersFromXMLParams struct {
 // list that are linked to the website. Only purchases with validated data will be saved.
 // Saving the purchases will be done in the background.
 //
-// **Rate limit:** calls to this method are not counted against any limit.
+// **Rate limit:** 30 calls per minute, counted together with `remarketing.saveOrders`.
 //
-// Rate limit: not counted against the account limit.
+// Rate limit: 30 calls per minute, shared with remarketing.saveOrders.
 //
 // Answer: One result per order, keyed by its order number (order_no or id_order). An invalid
 // order without an order number, or with order number 0, is left out
@@ -5323,10 +5388,12 @@ type SMSAllCampaignsParams struct {
 	// Required.
 	// A time.Time is accepted and sent as "2006-01-02 15:04:05".
 	StopDate any `newsman:"stop_date"`
-	// Status (API name status, a bool, an integer or text): Status of newsletter can be: -
-	// `all` - all newsletters - `-1` - cancelled - `0` - unconfirmed (new) - `1` - confirmed -
-	// `2` - sending - `3` - paused - `4` - resumed sending - `5` - sent (finished) - a comma
-	// separated combination of previous statuses, eg: `1,5`.
+	// Status (API name status, a bool, an integer or text): Status of campaign, as a number or
+	// a word (case-insensitive): - `all` or `any` - all campaigns (also when empty, null or
+	// false) - `-1` or `cancelled` - `0` or `unconfirmed` (new) - `1` or `confirmed` (also
+	// when true) - `2` or `sending` - `3` or `paused` - `4` or `resumed` (resumed sending) -
+	// `5` or `sent` (finished) - a comma separated combination of the above, eg: `1,5` or
+	// `confirmed,sent` Any other value is refused with error 1318.
 	// Required.
 	Status any `newsman:"status"`
 	// Start (API name start, an integer or text): Optional, for large lists. The page number
@@ -5349,6 +5416,8 @@ type SMSAllCampaignsParams struct {
 //
 //   - 101: Not allowed for list_id = %s
 //   - 108: List %s has been deleted / Not allowed for list_id = %s
+//   - 1318: Invalid status: use -1 to 5 or cancelled, unconfirmed, confirmed, sending,
+//     paused, resumed, sent, comma separated, or all
 func (a *SMSAPI) AllCampaigns(ctx context.Context, p SMSAllCampaignsParams) (Result, error) {
 	params := make(Params, 6)
 	if p.ListID == nil {
@@ -5463,13 +5532,16 @@ type SMSCampaignSubscribersHistoryParams struct {
 	// to get the history.
 	// Required.
 	CampaignID any `newsman:"campaign_id"`
-	// Count (API name count, an integer or text): number of entries to return. Use for
-	// pagination. Maximum value is 5000.
+	// Count (API name count, an integer or text): Number of entries to return, a whole number
+	// from 1 to 5000. Any other value is refused (error 12).
 	// Required.
 	Count any `newsman:"count"`
-	// BeforeTimestamp (API name before_timestamp, text): If greater than 0, only entries
-	// before this timestamp (microtime) will de returned. Use for pagination. Example:
-	// 1503058928.0391.
+	// BeforeTimestamp (API name before_timestamp, text): Cursor for paging, newest first. Pass
+	// the `history_id` (recommended) or the `timestamp` of the last entry received; only older
+	// entries are returned. Only the `history_id` pages exactly: with a `timestamp`, entries
+	// written up to about 0.1 ms before it may be skipped. A timestamp is seconds with an
+	// optional fraction (`1503058928`, `1503058928.0391`). Empty, null or 0: start from the
+	// newest entry. Any other value is refused (error 12).
 	// Required.
 	BeforeTimestamp string `newsman:"before_timestamp"`
 }
@@ -5482,13 +5554,14 @@ type SMSCampaignSubscribersHistoryParams struct {
 // which the action was made, url - the URL of the link on which the action was made,
 // newsletter_subject - the subject the newsletter on which the action was made, date - the
 // date of the action (YYYY-mm-dd HH:ii:ss), action - the type of the action (send, view,
-// click, bounce, spam, unsubscribe), timestamp - the date of the action in microtime timestamp
-// format, should be used for pagination
+// click, bounce, spam, unsubscribe), timestamp - the date of the action as a Unix timestamp
+// with a fraction, history_id - the id of the history entry; both can be used for pagination
 //
 // Error codes of this operation (in *APIError.Code):
 //
 //   - 131: No such newsletter with ID: %s. / No such campaign with ID: %s
-//   - 12: Count cannot be higher than 5000
+//   - 12: Count must be between 1 and 5000 / Invalid before_timestamp: use seconds with an
+//     optional fraction, or a history_id
 func (a *SMSAPI) CampaignSubscribersHistory(ctx context.Context, p SMSCampaignSubscribersHistoryParams) (Result, error) {
 	params := make(Params, 3)
 	if p.CampaignID == nil {
@@ -6243,7 +6316,7 @@ type SubscriberAddTagParams struct {
 	// which to set the tag.
 	// Required.
 	SubscriberID any `newsman:"subscriber_id"`
-	// Tag (API name tag, text): String representing the tag name.
+	// Tag (API name tag, text): String representing the tag name. It cannot start with `tag_`.
 	// Required.
 	Tag string `newsman:"tag"`
 }
@@ -6258,7 +6331,8 @@ type SubscriberAddTagParams struct {
 //   - 108: List %s has been deleted / Not allowed for list_id = %s
 //   - 129: Not allowed for subscriber with ID: %s
 //   - 121: Could not load subscriber
-//   - 124: INTERNAL ERROR / Could not update props / No tag specified
+//   - 124: INTERNAL ERROR / Could not update props / No tag specified / Tag names cannot
+//     start with tag_
 func (a *SubscriberAPI) AddTag(ctx context.Context, p SubscriberAddTagParams) (Result, error) {
 	params := make(Params, 2)
 	if p.SubscriberID == nil {
@@ -6276,7 +6350,8 @@ type SubscriberAddTagsParams struct {
 	// which to set the tags.
 	// Required.
 	SubscriberID any `newsman:"subscriber_id"`
-	// Tags (API name tags, a list (slice)): Array with tags.
+	// Tags (API name tags, a list (slice)): Array with tags. A tag name cannot start with
+	// `tag_`.
 	// Required.
 	Tags any `newsman:"tags"`
 }
@@ -6291,7 +6366,8 @@ type SubscriberAddTagsParams struct {
 //   - 108: List %s has been deleted / Not allowed for list_id = %s
 //   - 129: Not allowed for subscriber with ID: %s
 //   - 121: Could not load subscriber
-//   - 124: INTERNAL ERROR / Could not update props / No tags specified
+//   - 124: INTERNAL ERROR / Could not update props / No tags specified / Tag names cannot
+//     start with tag_
 func (a *SubscriberAPI) AddTags(ctx context.Context, p SubscriberAddTagsParams) (Result, error) {
 	params := make(Params, 2)
 	if p.SubscriberID == nil {
@@ -6519,8 +6595,8 @@ func (a *SubscriberAPI) GetProfilingAllowed(ctx context.Context, p SubscriberGet
 // SubscriberGetSubscribersBatchParams are the parameters of subscriber.getSubscribersBatch
 // (GET).
 type SubscriberGetSubscribersBatchParams struct {
-	// ListID (API name list_id, an integer or text): The ID of the list to which belong the
-	// subscribers whose props are to be updated.
+	// ListID (API name list_id, an integer or text): The ID of the list to which the
+	// subscribers belong.
 	// Required.
 	ListID any `newsman:"list_id"`
 	// Subscribers (API name subscribers, a list (slice)): Array containing emails or
@@ -6755,7 +6831,7 @@ type SubscriberRemoveTagParams struct {
 	// which to set the tags.
 	// Required.
 	SubscriberID any `newsman:"subscriber_id"`
-	// Tag (API name tag, text): The tag name.
+	// Tag (API name tag, text): The tag name. It cannot start with `tag_`.
 	// Required.
 	Tag string `newsman:"tag"`
 }
@@ -6769,7 +6845,7 @@ type SubscriberRemoveTagParams struct {
 //   - 101: Not allowed for list_id = %s
 //   - 108: List %s has been deleted / Not allowed for list_id = %s
 //   - 129: Not allowed for subscriber with ID: %s
-//   - 124: No tag specified / No tags specified
+//   - 124: No tag specified / No tags specified / Tag names cannot start with tag_
 func (a *SubscriberAPI) RemoveTag(ctx context.Context, p SubscriberRemoveTagParams) (Result, error) {
 	params := make(Params, 2)
 	if p.SubscriberID == nil {
@@ -6787,7 +6863,8 @@ type SubscriberRemoveTagsParams struct {
 	// which to set the tags.
 	// Required.
 	SubscriberID any `newsman:"subscriber_id"`
-	// Tags (API name tags, a list (slice)): Array with tags.
+	// Tags (API name tags, a list (slice)): Array with tags. A tag name cannot start with
+	// `tag_`.
 	// Required.
 	Tags any `newsman:"tags"`
 }
@@ -6801,7 +6878,7 @@ type SubscriberRemoveTagsParams struct {
 //   - 101: Not allowed for list_id = %s
 //   - 108: List %s has been deleted / Not allowed for list_id = %s
 //   - 129: Not allowed for subscriber with ID: %s
-//   - 124: No tags specified
+//   - 124: No tags specified / Tag names cannot start with tag_
 func (a *SubscriberAPI) RemoveTags(ctx context.Context, p SubscriberRemoveTagsParams) (Result, error) {
 	params := make(Params, 2)
 	if p.SubscriberID == nil {
@@ -7807,10 +7884,10 @@ type TransactionalMessageSendRawParams struct {
 	// MimeMessage (API name mime_message, text): The mime encoded message.
 	// Required.
 	MimeMessage string `newsman:"mime_message"`
-	// Recipients (API name recipients, a list (slice) or an object (map or struct)): Array
-	// containing the message recipients. Each item must be an array with the following keys: -
-	// `email` (required) - `name` (optional, may be empty string) - `params` (optional - key /
-	// value array with props).
+	// Recipients (API name recipients, a list (slice) or an object (map or struct)): Array of
+	// the recipients' email addresses, as strings (for example `["john@example.com"]`). Names
+	// and per-recipient params aren't supported here: the MIME message carries its own
+	// headers. An item that isn't a non-empty string is refused with error 17002.
 	// Required.
 	Recipients any `newsman:"recipients"`
 	// AccountID (API name account_id, a bool or text): The id of a specific SMTP ACCOUNT
@@ -7835,7 +7912,7 @@ type TransactionalMessageSendRawParams struct {
 //   - 17003: Could not find the SMTP account
 //   - 17004: The SMTP account is inactive
 //   - 17001: Message may not be empty
-//   - 17002: Recipients may not be empty
+//   - 17002: Recipients may not be empty / Recipients must be email address strings
 //   - 17005: Could not send message: [error_reason]
 func (a *TransactionalAPI) MessageSendRaw(ctx context.Context, p TransactionalMessageSendRawParams) (Result, error) {
 	params := make(Params, 4)
@@ -8207,16 +8284,46 @@ type WebhookSetListWebhookParams struct {
 	// Required.
 	ListID any `newsman:"list_id"`
 	// WebhookURL (API name webhook_url, text): The URL of the webhook where data will be sent.
+	// Required in every call, also when only the WhatsApp settings change.
 	// Required.
 	WebhookURL string `newsman:"webhook_url"`
 	// Events (API name events, a list (slice) or an object (map or struct)): The events for
-	// which to send data. The value can be one of: "import", "subscribe", "newsletter_status",
-	// "unsub", "spam", "bounce", "view", "click", "whatsapp".
+	// which to send data. Each value is one of: "import", "subscribe", "newsletter_status",
+	// "unsub", "spam", "bounce", "view", "click" or "whatsapp". When the list has a
+	// webhook_whatsapp_url, "whatsapp" sends it the messages received and those sent from the
+	// NewsMAN manager or the WhatsApp Business app, near-instantly, as JSON with the Bearer
+	// secret. Otherwise only the messages received are sent, to webhook_url together with the
+	// other events. "whatsapp_echo" is an older name for "whatsapp", used only with a
+	// webhook_whatsapp_url; "whatsapp_status" is accepted, but nothing is sent for it.
 	// Required.
 	Events any `newsman:"events"`
+	// WebhookSecret (API name webhook_secret, text): (Deprecated) Use webhook_whatsapp_url and
+	// webhook_whatsapp_secret. While the list has no webhook_whatsapp_url, setting this secret
+	// makes an https webhook_url receive the WhatsApp messages as webhook_whatsapp_url would.
+	// If missing or empty, the stored secret is kept; removeListWebhook removes it.
+	// Optional: left unset, it is not sent.
+	WebhookSecret Opt[string] `newsman:"webhook_secret"`
+	// WebhookWhatsappURL (API name webhook_whatsapp_url, text): (Optional) Separate HTTPS URL
+	// that receives the list's WhatsApp messages of type text, image, document, audio, video
+	// and sticker. Messages of other types (such as locations, buttons, interactive replies,
+	// contacts and reactions) are not sent. If missing, the stored URL is kept; an empty
+	// string removes the stored URL and its secret.
+	// Optional: left unset, it is not sent.
+	WebhookWhatsappURL Opt[string] `newsman:"webhook_whatsapp_url"`
+	// WebhookWhatsappSecret (API name webhook_whatsapp_secret, text): (Optional) Bearer secret
+	// sent to webhook_whatsapp_url. Required when that URL is new or changed. If missing or
+	// empty, the stored secret is kept; sent without the URL, it replaces the secret of the
+	// stored URL.
+	// Optional: left unset, it is not sent.
+	WebhookWhatsappSecret Opt[string] `newsman:"webhook_whatsapp_secret"`
 }
 
-// SetListWebhook calls webhook.setListWebhook (POST): Sets webhook settings on a list.
+// SetListWebhook calls webhook.setListWebhook (POST): Sets the webhook of a list: its URL and
+// the events it receives.
+//
+// Sets the webhook of a list: its URL and the events it receives. WhatsApp messages can go to
+// a separate HTTPS URL with its own Bearer secret (webhook_whatsapp_url and
+// webhook_whatsapp_secret).
 //
 // Answer: Always true; a failure is returned as an error
 //
@@ -8224,11 +8331,13 @@ type WebhookSetListWebhookParams struct {
 //
 //   - 101: Not allowed for list_id = %s / No such list
 //   - 108: List %s has been deleted / Not allowed for list_id = %s
-//   - 1901: Missing webhook url or events
+//   - 206: Invalid webhook_whatsapp_secret: must not contain spaces or control characters
+//   - 1901: Missing webhook url or events / Missing webhook_whatsapp_secret for WhatsApp
+//     omnichannel / Missing webhook_whatsapp_url for WhatsApp omnichannel
 //   - 1902: Invalid webhook url
 //   - 1903: Invalid webhook event
 func (a *WebhookAPI) SetListWebhook(ctx context.Context, p WebhookSetListWebhookParams) (Result, error) {
-	params := make(Params, 3)
+	params := make(Params, 6)
 	if p.ListID == nil {
 		var zero Result
 		return zero, missingField("webhook.setListWebhook", "ListID", "list_id")
@@ -8240,6 +8349,9 @@ func (a *WebhookAPI) SetListWebhook(ctx context.Context, p WebhookSetListWebhook
 		return zero, missingField("webhook.setListWebhook", "Events", "events")
 	}
 	params["events"] = p.Events
+	p.WebhookSecret.addTo(params, "webhook_secret")
+	p.WebhookWhatsappURL.addTo(params, "webhook_whatsapp_url")
+	p.WebhookWhatsappSecret.addTo(params, "webhook_whatsapp_secret")
 	return a.c.call(ctx, "webhook.setListWebhook", params)
 }
 
@@ -8381,6 +8493,9 @@ type WhatsappGetMappingOptionsParams struct {
 // GetMappingOptions calls whatsapp.getMappingOptions (GET): Returns allowed mapping keys for a
 // list (built-ins + custom list fields).
 //
+// Returns allowed mapping keys for a list (built-ins + custom list fields). Tags and the
+// variables NewsMAN uses internally are not included
+//
 // Answer: struct|array Object {key: label}
 //
 // Error codes of this operation (in *APIError.Code):
@@ -8503,6 +8618,204 @@ func (a *WhatsappAPI) ListCatalogProducts(ctx context.Context, p WhatsappListCat
 	p.Limit.addTo(params, "limit")
 	p.Offset.addTo(params, "offset")
 	return a.c.call(ctx, "whatsapp.listCatalogProducts", params)
+}
+
+// WhatsappSendAudioParams are the parameters of whatsapp.sendAudio (POST).
+type WhatsappSendAudioParams struct {
+	// ListID (API name list_id, an integer or text): The ID of the list from which to identify
+	// the SMTP account.
+	// Required.
+	ListID any `newsman:"list_id"`
+	// To (API name to, text): Recipient phone number (digits only; non-digits are stripped).
+	// Required.
+	To string `newsman:"to"`
+	// AudioBase64 (API name audio_base64, text): Audio bytes as base64, or a
+	// data:audio/...;base64,... string. The type must be written without parameters such as
+	// codecs=opus.
+	// Required.
+	AudioBase64 string `newsman:"audio_base64"`
+	// MimeType (API name mime_type, text): (Optional if data URL) audio/aac, audio/amr,
+	// audio/mpeg, audio/mp4 or audio/ogg, without parameters such as codecs=opus.
+	// Optional: left unset, it is not sent.
+	MimeType Opt[string] `newsman:"mime_type"`
+	// PhoneNumberID (API name phone_number_id, text): (Optional) Meta phone_number_id to send
+	// from. If missing, uses the list default or the first available number.
+	// Optional: left unset, it is not sent.
+	PhoneNumberID Opt[string] `newsman:"phone_number_id"`
+}
+
+// SendAudio calls whatsapp.sendAudio (POST): Sends a WhatsApp session audio message (aac, amr,
+// mp3, m4a or ogg) inside the 24-hour customer-care window.
+//
+// Sends a WhatsApp session audio message (aac, amr, mp3, m4a or ogg) inside the 24-hour
+// customer-care window. Uploads audio_base64 to Meta media then sends type=audio. mime_type is
+// required unless audio_base64 is a data:audio/...;base64 URL. Max decoded size 16MB. Does not
+// trigger automations.
+//
+// Answer: struct|array Object with success, message_id, phone_number_id, media_id and response
+//
+// Error codes of this operation (in *APIError.Code):
+//
+//   - 101: Not allowed for list_id = %s / No such list with ID: %s
+//   - 108: List %s has been deleted / Not allowed for list_id = %s
+//   - 203: Could not create temp file for media / Could not write temp media file
+//   - 206: Audio exceeds maximum size of 16777216 bytes / Invalid audio_base64 / Invalid
+//     phone_number_id for this list WhatsApp business
+//   - 304: Missing audio_base64 / Missing mime_type / Missing recipient phone number / ...
+//   - 21001: WhatsApp 24-hour customer care window is closed; send an approved template
+//     instead
+//   - 21002: Unsupported audio type: %s
+//   - 21003: Failed to send WhatsApp audio message
+func (a *WhatsappAPI) SendAudio(ctx context.Context, p WhatsappSendAudioParams) (Result, error) {
+	params := make(Params, 5)
+	if p.ListID == nil {
+		var zero Result
+		return zero, missingField("whatsapp.sendAudio", "ListID", "list_id")
+	}
+	params["list_id"] = p.ListID
+	params["to"] = p.To
+	params["audio_base64"] = p.AudioBase64
+	p.MimeType.addTo(params, "mime_type")
+	p.PhoneNumberID.addTo(params, "phone_number_id")
+	return a.c.call(ctx, "whatsapp.sendAudio", params)
+}
+
+// WhatsappSendDocumentParams are the parameters of whatsapp.sendDocument (POST).
+type WhatsappSendDocumentParams struct {
+	// ListID (API name list_id, an integer or text): The ID of the list from which to identify
+	// the SMTP account.
+	// Required.
+	ListID any `newsman:"list_id"`
+	// To (API name to, text): Recipient phone number (digits only; non-digits are stripped).
+	// Required.
+	To string `newsman:"to"`
+	// DocumentBase64 (API name document_base64, text): Document bytes as base64, or a
+	// data:<type>;base64,... string.
+	// Required.
+	DocumentBase64 string `newsman:"document_base64"`
+	// MimeType (API name mime_type, text): (Optional) application/pdf, text/plain,
+	// application/msword,
+	// application/vnd.openxmlformats-officedocument.wordprocessingml.document,
+	// application/vnd.ms-excel,
+	// application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,
+	// application/vnd.ms-powerpoint or
+	// application/vnd.openxmlformats-officedocument.presentationml.presentation. If missing,
+	// the type of the data URL is used, otherwise application/pdf.
+	// Optional: left unset, it is not sent.
+	MimeType Opt[string] `newsman:"mime_type"`
+	// Caption (API name caption, text): (Optional) Caption shown with the document.
+	// Optional: left unset, it is not sent.
+	Caption Opt[string] `newsman:"caption"`
+	// Filename (API name filename, text): (Optional) Filename shown in WhatsApp. Characters
+	// other than unaccented letters, digits, dots, hyphens and underscores are replaced with
+	// underscores, and the extension of the document type is added when it is missing. If
+	// missing, the recipient sees a generated name, so it is best to send it.
+	// Optional: left unset, it is not sent.
+	Filename Opt[string] `newsman:"filename"`
+	// PhoneNumberID (API name phone_number_id, text): (Optional) Meta phone_number_id to send
+	// from. If missing, uses the list default or the first available number.
+	// Optional: left unset, it is not sent.
+	PhoneNumberID Opt[string] `newsman:"phone_number_id"`
+}
+
+// SendDocument calls whatsapp.sendDocument (POST): Sends a WhatsApp session document (PDF,
+// TXT, DOC/DOCX, XLS/XLSX or PPT/PPTX) inside the 24-hour customer-care window.
+//
+// Sends a WhatsApp session document (PDF, TXT, DOC/DOCX, XLS/XLSX or PPT/PPTX) inside the
+// 24-hour customer-care window. Uploads document_base64 to Meta media then sends
+// type=document. Max decoded size 16MB. Does not trigger automations.
+//
+// Answer: struct|array Object with success, message_id, phone_number_id, media_id and response
+//
+// Error codes of this operation (in *APIError.Code):
+//
+//   - 101: Not allowed for list_id = %s / No such list with ID: %s
+//   - 108: List %s has been deleted / Not allowed for list_id = %s
+//   - 203: Could not create temp file for document / Could not write temp document file
+//   - 206: Document exceeds maximum size of 16777216 bytes / Invalid document_base64 /
+//     Invalid phone_number_id for this list WhatsApp business
+//   - 304: Missing document_base64 / Missing recipient phone number / WhatsApp not
+//     configured for this list (missing access token) / ...
+//   - 21001: WhatsApp 24-hour customer care window is closed; send an approved template
+//     instead
+//   - 21002: Unsupported document type: %s
+//   - 21003: Failed to send WhatsApp document message
+func (a *WhatsappAPI) SendDocument(ctx context.Context, p WhatsappSendDocumentParams) (Result, error) {
+	params := make(Params, 7)
+	if p.ListID == nil {
+		var zero Result
+		return zero, missingField("whatsapp.sendDocument", "ListID", "list_id")
+	}
+	params["list_id"] = p.ListID
+	params["to"] = p.To
+	params["document_base64"] = p.DocumentBase64
+	p.MimeType.addTo(params, "mime_type")
+	p.Caption.addTo(params, "caption")
+	p.Filename.addTo(params, "filename")
+	p.PhoneNumberID.addTo(params, "phone_number_id")
+	return a.c.call(ctx, "whatsapp.sendDocument", params)
+}
+
+// WhatsappSendImageParams are the parameters of whatsapp.sendImage (POST).
+type WhatsappSendImageParams struct {
+	// ListID (API name list_id, an integer or text): The ID of the list from which to identify
+	// the SMTP account.
+	// Required.
+	ListID any `newsman:"list_id"`
+	// To (API name to, text): Recipient phone number (digits only; non-digits are stripped).
+	// Required.
+	To string `newsman:"to"`
+	// ImageBase64 (API name image_base64, text): Image bytes as base64, or a
+	// data:image/...;base64,... string.
+	// Required.
+	ImageBase64 string `newsman:"image_base64"`
+	// MimeType (API name mime_type, text): (Optional if data URL) image/jpeg, image/png,
+	// image/webp, or image/gif.
+	// Optional: left unset, it is not sent.
+	MimeType Opt[string] `newsman:"mime_type"`
+	// Caption (API name caption, text): (Optional) Caption shown with the image.
+	// Optional: left unset, it is not sent.
+	Caption Opt[string] `newsman:"caption"`
+	// PhoneNumberID (API name phone_number_id, text): (Optional) Meta phone_number_id to send
+	// from. If missing, uses the list default or the first available number.
+	// Optional: left unset, it is not sent.
+	PhoneNumberID Opt[string] `newsman:"phone_number_id"`
+}
+
+// SendImage calls whatsapp.sendImage (POST): Sends a WhatsApp session image inside the 24-hour
+// customer-care window.
+//
+// Sends a WhatsApp session image inside the 24-hour customer-care window. Uploads image_base64
+// to Meta media then sends type=image. mime_type is required unless image_base64 is a
+// data:image/...;base64 URL. Max decoded size 5MB. Does not trigger automations.
+//
+// Answer: struct|array Object with success, message_id, phone_number_id, media_id and response
+//
+// Error codes of this operation (in *APIError.Code):
+//
+//   - 101: Not allowed for list_id = %s / No such list with ID: %s
+//   - 108: List %s has been deleted / Not allowed for list_id = %s
+//   - 203: Could not create temp file for image / Could not write temp image file
+//   - 206: Image exceeds maximum size of 5242880 bytes / Invalid image_base64 / Invalid
+//     phone_number_id for this list WhatsApp business
+//   - 304: Missing image_base64 / Missing mime_type / Missing recipient phone number / ...
+//   - 21001: WhatsApp 24-hour customer care window is closed; send an approved template
+//     instead
+//   - 21002: Unsupported image type: %s
+//   - 21003: Failed to send WhatsApp image message
+func (a *WhatsappAPI) SendImage(ctx context.Context, p WhatsappSendImageParams) (Result, error) {
+	params := make(Params, 6)
+	if p.ListID == nil {
+		var zero Result
+		return zero, missingField("whatsapp.sendImage", "ListID", "list_id")
+	}
+	params["list_id"] = p.ListID
+	params["to"] = p.To
+	params["image_base64"] = p.ImageBase64
+	p.MimeType.addTo(params, "mime_type")
+	p.Caption.addTo(params, "caption")
+	p.PhoneNumberID.addTo(params, "phone_number_id")
+	return a.c.call(ctx, "whatsapp.sendImage", params)
 }
 
 // WhatsappSendMessageParams are the parameters of whatsapp.sendMessage (POST).
@@ -8661,6 +8974,65 @@ func (a *WhatsappAPI) SendMpmTemplate(ctx context.Context, p WhatsappSendMpmTemp
 	return a.c.call(ctx, "whatsapp.sendMpmTemplate", params)
 }
 
+// WhatsappSendStickerParams are the parameters of whatsapp.sendSticker (POST).
+type WhatsappSendStickerParams struct {
+	// ListID (API name list_id, an integer or text): The ID of the list from which to identify
+	// the SMTP account.
+	// Required.
+	ListID any `newsman:"list_id"`
+	// To (API name to, text): Recipient phone number (digits only; non-digits are stripped).
+	// Required.
+	To string `newsman:"to"`
+	// StickerBase64 (API name sticker_base64, text): WebP bytes as base64, or a
+	// data:image/webp;base64,... string.
+	// Required.
+	StickerBase64 string `newsman:"sticker_base64"`
+	// MimeType (API name mime_type, text): (Optional) Only image/webp, which is also the
+	// default.
+	// Optional: left unset, it is not sent.
+	MimeType Opt[string] `newsman:"mime_type"`
+	// PhoneNumberID (API name phone_number_id, text): (Optional) Meta phone_number_id to send
+	// from. If missing, uses the list default or the first available number.
+	// Optional: left unset, it is not sent.
+	PhoneNumberID Opt[string] `newsman:"phone_number_id"`
+}
+
+// SendSticker calls whatsapp.sendSticker (POST): Sends a WhatsApp session sticker (WebP)
+// inside the 24-hour customer-care window.
+//
+// Sends a WhatsApp session sticker (WebP) inside the 24-hour customer-care window. Uploads
+// sticker_base64 to Meta media then sends type=sticker. Max decoded size 500KB. Does not
+// trigger automations.
+//
+// Answer: struct|array Object with success, message_id, phone_number_id, media_id and response
+//
+// Error codes of this operation (in *APIError.Code):
+//
+//   - 101: Not allowed for list_id = %s / No such list with ID: %s
+//   - 108: List %s has been deleted / Not allowed for list_id = %s
+//   - 203: Could not create temp file for media / Could not write temp media file
+//   - 206: Invalid phone_number_id for this list WhatsApp business / Invalid sticker_base64
+//     / Sticker exceeds maximum size of 512000 bytes
+//   - 304: Missing recipient phone number / Missing sticker_base64 / WhatsApp not configured
+//     for this list (missing access token) / ...
+//   - 21001: WhatsApp 24-hour customer care window is closed; send an approved template
+//     instead
+//   - 21002: Unsupported sticker type: %s
+//   - 21003: Failed to send WhatsApp sticker message
+func (a *WhatsappAPI) SendSticker(ctx context.Context, p WhatsappSendStickerParams) (Result, error) {
+	params := make(Params, 5)
+	if p.ListID == nil {
+		var zero Result
+		return zero, missingField("whatsapp.sendSticker", "ListID", "list_id")
+	}
+	params["list_id"] = p.ListID
+	params["to"] = p.To
+	params["sticker_base64"] = p.StickerBase64
+	p.MimeType.addTo(params, "mime_type")
+	p.PhoneNumberID.addTo(params, "phone_number_id")
+	return a.c.call(ctx, "whatsapp.sendSticker", params)
+}
+
 // WhatsappSendTemplateParams are the parameters of whatsapp.sendTemplate (POST).
 type WhatsappSendTemplateParams struct {
 	// ListID (API name list_id, an integer or text): The ID of the list with WhatsApp
@@ -8714,11 +9086,13 @@ type WhatsappSendTemplateParams struct {
 //   - 108: List %s has been deleted / Not allowed for list_id = %s
 //   - 12: body_params entries must be scalar values / body_params must be an array
 //   - 121: No such subscriber with ID: %s
-//   - 203: Failed to send WhatsApp template message: %s / Invalid response from WhatsApp
-//     send API
+//   - 203: Invalid response from WhatsApp send API
 //   - 206: Invalid phone_number_id for this list WhatsApp business
 //   - 304: Missing recipient phone number / Missing template_name / WhatsApp not configured
 //     for this list (missing access token) / ...
+//   - 21001: WhatsApp 24-hour customer care window is closed; send an approved template
+//     instead
+//   - 21003: Failed to send WhatsApp template message
 //   - 21004: WhatsApp marketing messages stopped for this recipient
 func (a *WhatsappAPI) SendTemplate(ctx context.Context, p WhatsappSendTemplateParams) (Result, error) {
 	params := make(Params, 9)
@@ -8736,6 +9110,70 @@ func (a *WhatsappAPI) SendTemplate(ctx context.Context, p WhatsappSendTemplatePa
 	p.FooterText.addTo(params, "footer_text")
 	p.AbonatID.addTo(params, "abonat_id")
 	return a.c.call(ctx, "whatsapp.sendTemplate", params)
+}
+
+// WhatsappSendVideoParams are the parameters of whatsapp.sendVideo (POST).
+type WhatsappSendVideoParams struct {
+	// ListID (API name list_id, an integer or text): The ID of the list from which to identify
+	// the SMTP account.
+	// Required.
+	ListID any `newsman:"list_id"`
+	// To (API name to, text): Recipient phone number (digits only; non-digits are stripped).
+	// Required.
+	To string `newsman:"to"`
+	// VideoBase64 (API name video_base64, text): Video bytes as base64, or a
+	// data:video/...;base64,... string.
+	// Required.
+	VideoBase64 string `newsman:"video_base64"`
+	// MimeType (API name mime_type, text): (Optional if data URL) video/mp4 or video/3gpp.
+	// Optional: left unset, it is not sent.
+	MimeType Opt[string] `newsman:"mime_type"`
+	// Caption (API name caption, text): (Optional) Caption shown with the video.
+	// Optional: left unset, it is not sent.
+	Caption Opt[string] `newsman:"caption"`
+	// PhoneNumberID (API name phone_number_id, text): (Optional) Meta phone_number_id to send
+	// from. If missing, uses the list default or the first available number.
+	// Optional: left unset, it is not sent.
+	PhoneNumberID Opt[string] `newsman:"phone_number_id"`
+}
+
+// SendVideo calls whatsapp.sendVideo (POST): Sends a WhatsApp session video (mp4 or 3gpp with
+// H.264 video and AAC audio) inside the 24-hour customer-care window.
+//
+// Sends a WhatsApp session video (mp4 or 3gpp with H.264 video and AAC audio) inside the
+// 24-hour customer-care window. Uploads video_base64 to Meta media then sends type=video.
+// mime_type is required unless video_base64 is a data:video/...;base64 URL. Max decoded size
+// 16MB. Meta doesn't accept HEVC/H.265 video; it is refused before the upload when it is
+// detected. Does not trigger automations.
+//
+// Answer: struct|array Object with success, message_id, phone_number_id, media_id and response
+//
+// Error codes of this operation (in *APIError.Code):
+//
+//   - 101: Not allowed for list_id = %s / No such list with ID: %s
+//   - 108: List %s has been deleted / Not allowed for list_id = %s
+//   - 203: Could not create temp file for media / Could not write temp media file
+//   - 206: Invalid phone_number_id for this list WhatsApp business / Invalid video_base64 /
+//     Video exceeds maximum size of 16777216 bytes
+//   - 304: Missing mime_type / Missing recipient phone number / Missing video_base64 / ...
+//   - 21001: WhatsApp 24-hour customer care window is closed; send an approved template
+//     instead
+//   - 21002: Unsupported video type: %s / WhatsApp rejects HEVC/H.265 video (Meta 131053).
+//     Re-encode as H.264/AAC in an MP4 or 3GP container before send.
+//   - 21003: Failed to send WhatsApp video message
+func (a *WhatsappAPI) SendVideo(ctx context.Context, p WhatsappSendVideoParams) (Result, error) {
+	params := make(Params, 6)
+	if p.ListID == nil {
+		var zero Result
+		return zero, missingField("whatsapp.sendVideo", "ListID", "list_id")
+	}
+	params["list_id"] = p.ListID
+	params["to"] = p.To
+	params["video_base64"] = p.VideoBase64
+	p.MimeType.addTo(params, "mime_type")
+	p.Caption.addTo(params, "caption")
+	p.PhoneNumberID.addTo(params, "phone_number_id")
+	return a.c.call(ctx, "whatsapp.sendVideo", params)
 }
 
 // WhatsappSetDefaultPhoneNumberParams are the parameters of whatsapp.setDefaultPhoneNumber
@@ -8859,7 +9297,7 @@ type WhatsappTemplatesParams struct {
 	// Required.
 	ListID any `newsman:"list_id"`
 	// Status (API name status, text): (Optional) Status filter (e.g. approved, pending,
-	// rejected). Default: all.
+	// rejected). `all`, empty, `false` or `null` means no filter. Default: all.
 	// Optional: left unset, it is not sent.
 	Status Opt[string] `newsman:"status"`
 }

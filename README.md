@@ -4,7 +4,7 @@ The Go SDK of the [NewsMAN API V2](https://api.newsman.app/docs/en): email, SMS 
 marketing - lists, subscribers, segments, newsletters, transactional messages, imports,
 ecommerce remarketing and webhooks.
 
-- One method per API operation (212 operations, 17 namespaces), generated from the API
+- One method per API operation (218 operations, 17 namespaces), generated from the API
   description. The doc comment of each has the parameters, the answer and the error codes.
 - No dependencies: only Go's standard library. Go 1.23 or newer.
 - A `context.Context` on every call, iterators for the paged reads, `errors.Is` and `errors.As`

@@ -113,6 +113,9 @@ func sendHistory(ctx context.Context, client *newsman.Client) error {
 - One call carries 1000 orders (`newsman.DefaultOrdersPerCall`).
   `newsman.NewOrderSync(client, newsman.WithOrdersPerCall(5000))` changes that; 5000 is the most
   NewsMAN accepts.
+- NewsMAN takes 30 of these calls a minute (together with `remarketing.saveOrdersFromXML`). For
+  a very long history, give the client a rate limiter (see
+  [Rate limits](configuration.md#rate-limits)) so the calls are paced instead of refused.
 - When a call fails, the error is returned with the results of the earlier calls: those orders
   are already queued.
 - A list that has no remarketing is refused (error 1508).

@@ -63,7 +63,7 @@ Node.js, Python) read and write the same file, so a login made with one works in
 ## Exploring the API
 
 ```sh
-newsman list-methods                    # the 17 namespaces and their 212 operations
+newsman list-methods                    # the 17 namespaces and their 218 operations
 newsman list-methods subscriber
 newsman list-methods --search=unsubscribe
 newsman describe subscriber.saveSubscribe

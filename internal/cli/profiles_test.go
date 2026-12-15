@@ -416,7 +416,7 @@ func TestDoctorReportsEveryCheckAsJSONWithoutTheToken(t *testing.T) {
 	if !regexp.MustCompile(`^\d+\.\d+\S* \(1\.23 or above is needed\)$`).MatchString(field(t, report, "checks", 0, "detail").(string)) {
 		t.Fatalf("Go: %v", field(t, report, "checks", 0, "detail"))
 	}
-	equal(t, field(t, report, "checks", 1, "detail"), any("newsman-sdk-go "+newsman.Version+", 212 API operations"))
+	equal(t, field(t, report, "checks", 1, "detail"), any("newsman-sdk-go "+newsman.Version+", 218 API operations"))
 	equal(t, field(t, report, "checks", 2, "detail"), any("from the environment (NEWSMAN_API_TOKEN), user id 12345"))
 	if !regexp.MustCompile(`^accepted the token: 2 lists, answer in \d+ ms$`).MatchString(field(t, report, "checks", 5, "detail").(string)) {
 		t.Fatalf("NewsMAN: %v", field(t, report, "checks", 5, "detail"))

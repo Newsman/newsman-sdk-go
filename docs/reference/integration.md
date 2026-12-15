@@ -39,6 +39,10 @@ result, err := client.Integration.GetIntegrationMapping(ctx, newsman.Integration
       "required": true,
       "type": "uri"
     },
+    "metadata": {
+      "required": false,
+      "type": "object"
+    },
     "platform_has_products": {
       "required": false,
       "type": "int"
@@ -92,12 +96,18 @@ result, err := client.Integration.GetListIntegrationSetup(ctx, newsman.Integrati
 | `list_id` | `ListID any` | integer or string | yes | The ID of the list on which the integration was added Example: `12345` |
 | `integration` | `Integration string` | string | yes | The integration for which to fetch the settings: `merchantpro`, `wordpress`, `magento`, `opencart`, `prestashop`, `cscart`, `pynbooking` or `quicksell` Example: `wordpress` |
 
-**Answer:** unknown. The saved settings, keyed by setting name; an empty list when nothing is saved. The possible keys are the settings that getIntegrationMapping returns for the integration, and a setting that was never saved is left out. The values are returned as they were saved (an optional setting saved as null is null); older ones may be numbers where text was sent.
+**Answer:** unknown. The saved settings, keyed by setting name; an empty list when nothing is saved. The possible keys are the settings that getIntegrationMapping returns for the integration, and a setting that was never saved is left out. The values are returned as they were saved (an optional setting saved as null is null); older ones may be numbers where text was sent. `metadata` comes back as the object that was saved; one saved empty comes back as an empty list.
 
 ```json
 {
   "api_key": "the_api_key",
   "api_url": "https://www.example.com/api/newsman",
+  "metadata": {
+    "endpoints": [
+      "/reservation/list/",
+      "/invoice/list/"
+    ]
+  },
   "plugin_version": "2.0"
 }
 ```
@@ -132,7 +142,7 @@ result, err := client.Integration.SaveListIntegrationSetup(ctx, newsman.Integrat
 |---|---|---|---|---|
 | `list_id` | `ListID any` | integer or string | yes | The ID of the list on which the integration was added Example: `12345` |
 | `integration` | `Integration string` | string | yes | The name of the integration to update: `merchantpro`, `wordpress`, `magento`, `opencart`, `prestashop`, `cscart`, `pynbooking` or `quicksell` Example: `wordpress` |
-| `payload` | `Payload any` | array or object or string | yes | Key / value array with the list integration settings which are to be updated. `api_url`, `api_key` and `plugin_version` are required on every call; an optional setting that is left out keeps its saved value. Send keys and versions as text, in quotes: a long number sent without quotes loses digits. getIntegrationMapping returns the settings of each integration. Allowed keys are: - `api_url` - The URL at which NewsMAN can call the plugin API. It must be a public https URL, and redirects are not followed. - `api_key` - the key required for API access - `plugin_version` - the plugin version (eg: 2.0) - `platform_version` - the platform version (eg: 6.9.1) - `platform_server_ip` - the server ip - `platform_language` - eg: PHP - `platform_language_version` - eg: 8.0 - `platform_has_products` - whether the website has products (only for `wordpress`): 1 or any other non-zero number, true, "yes" or "on" for yes; 0, false, "no" or "off" for no. It is saved as 1 or 0 `pynbooking` and `quicksell` accept only the three required settings. Example: `{"api_key": "the_api_key", "api_url": "https://www.example.com/api/newsman", "plugin_version": "2.0"}` |
+| `payload` | `Payload any` | array or object or string | yes | Key / value array with the list integration settings which are to be updated. `api_url`, `api_key` and `plugin_version` are required on every call; an optional setting that is left out keeps its saved value. Send keys and versions as text, in quotes: a long number sent without quotes loses digits. getIntegrationMapping returns the settings of each integration. Allowed keys are: - `api_url` - The URL at which NewsMAN can call the plugin API. It must be a public https URL, and redirects are not followed. - `api_key` - the key required for API access - `plugin_version` - the plugin version (eg: 2.0) - `platform_version` - the platform version (eg: 6.9.1) - `platform_server_ip` - the server ip - `platform_language` - eg: PHP - `platform_language_version` - eg: 8.0 - `platform_has_products` - whether the website has products (only for `wordpress`): 1 or any other non-zero number, true, "yes" or "on" for yes; 0, false, "no" or "off" for no. It is saved as 1 or 0 - `metadata` - optional, every integration: a JSON object with any data the plugin needs to keep, for example `{"endpoints": ["/reservation/list/", "/invoice/list/"]}`. Values may be text, numbers, booleans, null, lists and objects, at most 5 levels deep and 32 KB as JSON; keys must not be empty, contain a dot or start with `$`. Each call that sends it replaces the whole saved object; null clears it. `pynbooking` and `quicksell` accept only the three required settings and `metadata`. Example: `{"api_key": "the_api_key", "api_url": "https://www.example.com/api/newsman", "plugin_version": "2.0"}` |
 
 **Answer:** boolean. Always true; a call that fails returns an error
 

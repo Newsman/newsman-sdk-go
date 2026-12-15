@@ -145,7 +145,7 @@ Schedules the saving of multiple orders (up to 5000) for the list that are linke
 
 Schedules the saving of multiple orders (up to 5000) for the list that are linked to the website. Only purchases with validated data will be saved. Saving the purchases will be done in the background.
 
-**Rate limit:** calls to this method are not counted against any limit.
+**Rate limit:** 30 calls per minute, counted together with `remarketing.saveOrdersFromXML`.
 
 ```go
 result, err := client.Remarketing.SaveOrders(ctx, newsman.RemarketingSaveOrdersParams{
@@ -156,7 +156,7 @@ result, err := client.Remarketing.SaveOrders(ctx, newsman.RemarketingSaveOrdersP
 
 - HTTP method: `POST`
 - Effect: `write`
-- Rate limit: none: calls are not counted
+- Rate limit: 30 calls a minute, counted together with `remarketing.saveOrdersFromXML`
 
 | Parameter | Go field | Type | Required | Description |
 |---|---|---|---|---|
@@ -197,7 +197,7 @@ Schedules the saving, from the XML-formatted string, of multiple orders (up to 5
 
 Schedules the saving, from the XML-formatted string, of multiple orders (up to 5000) for the list that are linked to the website. Only purchases with validated data will be saved. Saving the purchases will be done in the background.
 
-**Rate limit:** calls to this method are not counted against any limit.
+**Rate limit:** 30 calls per minute, counted together with `remarketing.saveOrders`.
 
 ```go
 result, err := client.Remarketing.SaveOrdersFromXML(ctx, newsman.RemarketingSaveOrdersFromXMLParams{
@@ -208,7 +208,7 @@ result, err := client.Remarketing.SaveOrdersFromXML(ctx, newsman.RemarketingSave
 
 - HTTP method: `POST`
 - Effect: `write`
-- Rate limit: none: calls are not counted
+- Rate limit: 30 calls a minute, counted together with `remarketing.saveOrders`
 
 | Parameter | Go field | Type | Required | Description |
 |---|---|---|---|---|

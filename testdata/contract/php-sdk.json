@@ -1,5 +1,5 @@
 {
-    "from": "newsman-sdk-php 1.0.0",
+    "from": "newsman-sdk-php 1.1.0",
     "max_query_string_length": 4096,
     "operations": {
         "abtest.createVariant": {
@@ -2550,6 +2550,36 @@
                 "content_type": null
             }
         },
+        "list.getSubscriberTags": {
+            "http": "GET",
+            "risk": "read",
+            "required": [
+                "list_id"
+            ],
+            "types": {
+                "list_id": "integer|string"
+            },
+            "rate_limit": {
+                "bucket": "account",
+                "calls": 1000,
+                "seconds": 60
+            },
+            "paging": null,
+            "csv": false,
+            "request": {
+                "operation": "list.getSubscriberTags",
+                "params": {
+                    "list_id": "my_list_id"
+                },
+                "csv": false,
+                "text_protection": true,
+                "method": "GET",
+                "url": "https://api.newsman.app/v2/list/getSubscriberTags?list_id=my_list_id",
+                "body": null,
+                "accept": "application/json",
+                "content_type": null
+            }
+        },
         "list.getSubscriberVariables": {
             "http": "GET",
             "risk": "read",
@@ -3809,7 +3839,11 @@
                 "list_id": "integer|string",
                 "orders": "array"
             },
-            "rate_limit": null,
+            "rate_limit": {
+                "bucket": "remarketing.saveOrders,remarketing.saveOrdersFromXML",
+                "calls": 30,
+                "seconds": 60
+            },
             "paging": null,
             "csv": false,
             "request": {
@@ -3869,7 +3903,11 @@
                 "list_id": "integer|string",
                 "orders_xml": "string"
             },
-            "rate_limit": null,
+            "rate_limit": {
+                "bucket": "remarketing.saveOrders,remarketing.saveOrdersFromXML",
+                "calls": 30,
+                "seconds": 60
+            },
             "paging": null,
             "csv": false,
             "request": {
@@ -6629,9 +6667,7 @@
                     "list_id": "my_list_id",
                     "mime_message": "the message",
                     "recipients": [
-                        {
-                            "name": "john"
-                        }
+                        "john@example.com"
                     ],
                     "account_id": "value-3"
                 },
@@ -6639,7 +6675,7 @@
                 "text_protection": true,
                 "method": "POST",
                 "url": "https://api.newsman.app/v2/transactional/messageSendRaw",
-                "body": "{\"list_id\":\"my_list_id\",\"mime_message\":\"the message\",\"recipients\":[{\"name\":\"john\"}],\"account_id\":\"value-3\"}",
+                "body": "{\"list_id\":\"my_list_id\",\"mime_message\":\"the message\",\"recipients\":[\"john@example.com\"],\"account_id\":\"value-3\"}",
                 "accept": "application/json",
                 "content_type": "application/json"
             }
@@ -6955,7 +6991,10 @@
             "types": {
                 "list_id": "integer|string",
                 "webhook_url": "string",
-                "events": "array|object"
+                "events": "array|object",
+                "webhook_secret": "string",
+                "webhook_whatsapp_url": "string",
+                "webhook_whatsapp_secret": "string"
             },
             "rate_limit": {
                 "bucket": "account",
@@ -6968,16 +7007,20 @@
                 "operation": "webhook.setListWebhook",
                 "params": {
                     "list_id": "my_list_id",
-                    "webhook_url": "my_url",
+                    "webhook_url": "https://www.example.com/newsman-webhook",
                     "events": [
-                        "unsub"
-                    ]
+                        "unsub",
+                        "whatsapp"
+                    ],
+                    "webhook_secret": "value-3",
+                    "webhook_whatsapp_url": "https://www.example.com/newsman-whatsapp",
+                    "webhook_whatsapp_secret": "shared-bearer-secret"
                 },
                 "csv": false,
                 "text_protection": true,
                 "method": "POST",
                 "url": "https://api.newsman.app/v2/webhook/setListWebhook",
-                "body": "{\"list_id\":\"my_list_id\",\"webhook_url\":\"my_url\",\"events\":[\"unsub\"]}",
+                "body": "{\"list_id\":\"my_list_id\",\"webhook_url\":\"https://www.example.com/newsman-webhook\",\"events\":[\"unsub\",\"whatsapp\"],\"webhook_secret\":\"value-3\",\"webhook_whatsapp_url\":\"https://www.example.com/newsman-whatsapp\",\"webhook_whatsapp_secret\":\"shared-bearer-secret\"}",
                 "accept": "application/json",
                 "content_type": "application/json"
             }
@@ -7247,6 +7290,132 @@
                 "content_type": null
             }
         },
+        "whatsapp.sendAudio": {
+            "http": "POST",
+            "risk": "send",
+            "required": [
+                "list_id",
+                "to",
+                "audio_base64"
+            ],
+            "types": {
+                "list_id": "integer|string",
+                "to": "string",
+                "audio_base64": "string",
+                "mime_type": "string",
+                "phone_number_id": "string"
+            },
+            "rate_limit": {
+                "bucket": "account",
+                "calls": 1000,
+                "seconds": 60
+            },
+            "paging": null,
+            "csv": false,
+            "request": {
+                "operation": "whatsapp.sendAudio",
+                "params": {
+                    "list_id": "my_list_id",
+                    "to": "40740111222",
+                    "audio_base64": "//uQx...",
+                    "mime_type": "audio/mpeg",
+                    "phone_number_id": "value-4"
+                },
+                "csv": false,
+                "text_protection": true,
+                "method": "POST",
+                "url": "https://api.newsman.app/v2/whatsapp/sendAudio",
+                "body": "{\"list_id\":\"my_list_id\",\"to\":\"\\\"40740111222\\\"\",\"audio_base64\":\"//uQx...\",\"mime_type\":\"audio/mpeg\",\"phone_number_id\":\"value-4\"}",
+                "accept": "application/json",
+                "content_type": "application/json"
+            }
+        },
+        "whatsapp.sendDocument": {
+            "http": "POST",
+            "risk": "send",
+            "required": [
+                "list_id",
+                "to",
+                "document_base64"
+            ],
+            "types": {
+                "list_id": "integer|string",
+                "to": "string",
+                "document_base64": "string",
+                "mime_type": "string",
+                "caption": "string",
+                "filename": "string",
+                "phone_number_id": "string"
+            },
+            "rate_limit": {
+                "bucket": "account",
+                "calls": 1000,
+                "seconds": 60
+            },
+            "paging": null,
+            "csv": false,
+            "request": {
+                "operation": "whatsapp.sendDocument",
+                "params": {
+                    "list_id": "my_list_id",
+                    "to": "40740111222",
+                    "document_base64": "UEsDBBQAAAA...",
+                    "mime_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "caption": "Your quote",
+                    "filename": "quote.docx",
+                    "phone_number_id": "value-6"
+                },
+                "csv": false,
+                "text_protection": true,
+                "method": "POST",
+                "url": "https://api.newsman.app/v2/whatsapp/sendDocument",
+                "body": "{\"list_id\":\"my_list_id\",\"to\":\"\\\"40740111222\\\"\",\"document_base64\":\"UEsDBBQAAAA...\",\"mime_type\":\"application/vnd.openxmlformats-officedocument.wordprocessingml.document\",\"caption\":\"Your quote\",\"filename\":\"quote.docx\",\"phone_number_id\":\"value-6\"}",
+                "accept": "application/json",
+                "content_type": "application/json"
+            }
+        },
+        "whatsapp.sendImage": {
+            "http": "POST",
+            "risk": "send",
+            "required": [
+                "list_id",
+                "to",
+                "image_base64"
+            ],
+            "types": {
+                "list_id": "integer|string",
+                "to": "string",
+                "image_base64": "string",
+                "mime_type": "string",
+                "caption": "string",
+                "phone_number_id": "string"
+            },
+            "rate_limit": {
+                "bucket": "account",
+                "calls": 1000,
+                "seconds": 60
+            },
+            "paging": null,
+            "csv": false,
+            "request": {
+                "operation": "whatsapp.sendImage",
+                "params": {
+                    "list_id": "my_list_id",
+                    "to": "40740111222",
+                    "image_base64": "/9j/4AAQ...",
+                    "mime_type": "image/jpeg",
+                    "caption": "Photo from support",
+                    "phone_number_id": "value-5"
+                },
+                "csv": false,
+                "text_protection": true,
+                "method": "POST",
+                "url": "https://api.newsman.app/v2/whatsapp/sendImage",
+                "body": "{\"list_id\":\"my_list_id\",\"to\":\"\\\"40740111222\\\"\",\"image_base64\":\"/9j/4AAQ...\",\"mime_type\":\"image/jpeg\",\"caption\":\"Photo from support\",\"phone_number_id\":\"value-5\"}",
+                "accept": "application/json",
+                "content_type": "application/json"
+            }
+        },
         "whatsapp.sendMessage": {
             "http": "POST",
             "risk": "send",
@@ -7345,6 +7514,46 @@
                 "content_type": "application/json"
             }
         },
+        "whatsapp.sendSticker": {
+            "http": "POST",
+            "risk": "send",
+            "required": [
+                "list_id",
+                "to",
+                "sticker_base64"
+            ],
+            "types": {
+                "list_id": "integer|string",
+                "to": "string",
+                "sticker_base64": "string",
+                "mime_type": "string",
+                "phone_number_id": "string"
+            },
+            "rate_limit": {
+                "bucket": "account",
+                "calls": 1000,
+                "seconds": 60
+            },
+            "paging": null,
+            "csv": false,
+            "request": {
+                "operation": "whatsapp.sendSticker",
+                "params": {
+                    "list_id": "my_list_id",
+                    "to": "40740111222",
+                    "sticker_base64": "UklGRiQAAABXRUJQVlA4I...",
+                    "mime_type": "image/webp",
+                    "phone_number_id": "value-4"
+                },
+                "csv": false,
+                "text_protection": true,
+                "method": "POST",
+                "url": "https://api.newsman.app/v2/whatsapp/sendSticker",
+                "body": "{\"list_id\":\"my_list_id\",\"to\":\"\\\"40740111222\\\"\",\"sticker_base64\":\"UklGRiQAAABXRUJQVlA4I...\",\"mime_type\":\"image/webp\",\"phone_number_id\":\"value-4\"}",
+                "accept": "application/json",
+                "content_type": "application/json"
+            }
+        },
         "whatsapp.sendTemplate": {
             "http": "POST",
             "risk": "send",
@@ -7392,6 +7601,48 @@
                 "method": "POST",
                 "url": "https://api.newsman.app/v2/whatsapp/sendTemplate",
                 "body": "{\"list_id\":\"my_list_id\",\"to\":\"\\\"40740111222\\\"\",\"template_name\":\"welcome_template\",\"template_language\":\"ro\",\"body_params\":[\"John\",\"SAVE20\"],\"phone_number_id\":\"value-5\",\"header_text\":\"value-6\",\"footer_text\":\"value-7\",\"abonat_id\":\"value-8\"}",
+                "accept": "application/json",
+                "content_type": "application/json"
+            }
+        },
+        "whatsapp.sendVideo": {
+            "http": "POST",
+            "risk": "send",
+            "required": [
+                "list_id",
+                "to",
+                "video_base64"
+            ],
+            "types": {
+                "list_id": "integer|string",
+                "to": "string",
+                "video_base64": "string",
+                "mime_type": "string",
+                "caption": "string",
+                "phone_number_id": "string"
+            },
+            "rate_limit": {
+                "bucket": "account",
+                "calls": 1000,
+                "seconds": 60
+            },
+            "paging": null,
+            "csv": false,
+            "request": {
+                "operation": "whatsapp.sendVideo",
+                "params": {
+                    "list_id": "my_list_id",
+                    "to": "40740111222",
+                    "video_base64": "AAAAIGZ0eX...",
+                    "mime_type": "video/mp4",
+                    "caption": "Demo clip",
+                    "phone_number_id": "value-5"
+                },
+                "csv": false,
+                "text_protection": true,
+                "method": "POST",
+                "url": "https://api.newsman.app/v2/whatsapp/sendVideo",
+                "body": "{\"list_id\":\"my_list_id\",\"to\":\"\\\"40740111222\\\"\",\"video_base64\":\"AAAAIGZ0eX...\",\"mime_type\":\"video/mp4\",\"caption\":\"Demo clip\",\"phone_number_id\":\"value-5\"}",
                 "accept": "application/json",
                 "content_type": "application/json"
             }

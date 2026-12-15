@@ -21,7 +21,7 @@ func TestTheContractIsAboutTheOperationsThisSDKKnows(t *testing.T) {
 		ids = append(ids, id)
 	}
 	sort.Strings(ids)
-	if !reflect.DeepEqual(ids, Operations()) || len(ids) != 212 {
+	if !reflect.DeepEqual(ids, Operations()) || len(ids) != 218 {
 		t.Fatalf("operations differ: %d in the contract, %d here", len(ids), len(Operations()))
 	}
 	if c.MaxQueryStringLength != maxQueryStringLength {

@@ -2,7 +2,7 @@
 
 This file is for an AI agent that writes Go code with this SDK, runs its command line tool, or
 changes the SDK itself. NewsMAN is an email, SMS and WhatsApp marketing service; the SDK calls
-its API V2 (212 operations in 17 namespaces). Module: `github.com/Newsman/newsman-sdk-go`,
+its API V2 (218 operations in 17 namespaces). Module: `github.com/Newsman/newsman-sdk-go`,
 package `newsman`.
 
 ## The four ways in

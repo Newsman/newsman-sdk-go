@@ -106,7 +106,7 @@ many goroutines at once.
 
 ## How calls look
 
-The API has 212 operations in 17 namespaces; an operation is named `namespace.method`, for
+The API has 218 operations in 17 namespaces; an operation is named `namespace.method`, for
 example `subscriber.saveSubscribe`. Each namespace is a field of the client, with one method per
 operation: `client.<Namespace>.<Method>(ctx, newsman.<Namespace><Method>Params{...})`.
 

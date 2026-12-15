@@ -53,7 +53,7 @@ result, err := client.Newsletter.All(ctx, newsman.NewsletterAllParams{ListID: li
 | `list_id` | `ListID any` | integer or string | yes | The ID of the list for which to get the newsletters Example: `my_list_id` |
 | `start_date` | `StartDate Opt[any]` | boolean or string | no | Start of the period between which the newsletter was created Example: `2017-01-01` |
 | `stop_date` | `StopDate Opt[any]` | boolean or string | no | End of the period between which the newsletter was created Example: `2018-05-01` |
-| `status` | `Status Opt[any]` | boolean or integer or string | no | Status of newsletter can be: - `all` - all newsletters - `-1` - cancelled - `0` - unconfirmed (new) - `1` - confirmed - `2` - sending - `3` - paused - `4` - resumed sending - `5` - sent (finished) - a comma separated combination of previous statuses, eg: `1,5` Example: `0` |
+| `status` | `Status Opt[any]` | boolean or integer or string | no | Status of newsletter, as a number or a word (case-insensitive): - `all` or `any` - all newsletters (also when empty, null or false) - `-1` or `cancelled` - `0` or `unconfirmed` (new) - `1` or `confirmed` (also when true) - `2` or `sending` - `3` or `paused` - `4` or `resumed` (resumed sending) - `5` or `sent` (finished) - a comma separated combination of the above, eg: `1,5` or `confirmed,sent` Any other value is refused with error 1318. Example: `0` |
 | `start` | `Start Opt[any]` | integer or string | no | Optional, for large lists. The page number to start. Defaults to first page (page = 0). Example: `0` |
 | `limit` | `Limit Opt[any]` | integer or string | no | Optional, for large lists. The number of results to return per page. Defaults to 100. Upper limit is 1000. Example: `2` |
 | `days` | `Days Opt[any]` | boolean or integer or string | no | Optional, searches for the last days specified by the value (eg: 90). Can be used as an alternative for start_date and stop_date. |
@@ -115,6 +115,7 @@ result, err := client.Newsletter.All(ctx, newsman.NewsletterAllParams{ListID: li
 | 101 | Not allowed for list_id = %s |
 | 108 | List %s has been deleted |
 | 108 | Not allowed for list_id = %s |
+| 1318 | Invalid status: use -1 to 5 or cancelled, unconfirmed, confirmed, sending, paused, resumed, sent, comma separated, or all |
 
 ## newsletter.cancel
 
@@ -882,10 +883,10 @@ result, err := client.Newsletter.SubscribersHistory(ctx, newsman.NewsletterSubsc
 | Parameter | Go field | Type | Required | Description |
 |---|---|---|---|---|
 | `newsletter_id` | `NewsletterID any` | integer or string | yes | The ID of the newsletter for which to get the history Example: `40001` |
-| `count` | `Count any` | integer or string | yes | number of entries to return. Use for pagination. Maximum value is 5000 Example: `2` |
-| `before_timestamp` | `BeforeTimestamp string` | string | yes | If greater than 0, only entries before this timestamp (microtime) will de returned. Use for pagination. Example: 1503058928.0391 Example: `0` |
+| `count` | `Count any` | integer or string | yes | Number of entries to return, a whole number from 1 to 5000. Any other value is refused (error 12). Example: `2` |
+| `before_timestamp` | `BeforeTimestamp string` | string | yes | Cursor for paging, newest first. Pass the `history_id` (recommended) or the `timestamp` of the last entry received; only older entries are returned. Only the `history_id` pages exactly: with a `timestamp`, entries written up to about 0.1 ms before it may be skipped. A timestamp is seconds with an optional fraction (`1503058928`, `1503058928.0391`). Empty, null or 0: start from the newest entry. Any other value is refused (error 12). Example: `0` |
 
-**Answer:** array. array Hash array, each history item contains the following fields: subscriber_id - the subscriber id, email - the subscriber email, newsletter_id - the id the newsletter on which the action was made, url - the URL of the link on which the action was made, newsletter_subject - the subject the newsletter on which the action was made, date - the date of the action (YYYY-mm-dd HH:ii:ss), action - the type of the action (send, view, click, bounce, spam, unsubscribe), timestamp - the date of the action in microtime timestamp format, should be used for pagination
+**Answer:** array. array Hash array, each history item contains the following fields: subscriber_id - the subscriber id, email - the subscriber email, newsletter_id - the id the newsletter on which the action was made, url - the URL of the link on which the action was made, newsletter_subject - the subject the newsletter on which the action was made, date - the date of the action (YYYY-mm-dd HH:ii:ss), action - the type of the action (send, view, click, bounce, spam, unsubscribe), timestamp - the date of the action as a Unix timestamp with a fraction, history_id - the id of the history entry; both can be used for pagination
 
 ```json
 [
@@ -893,6 +894,7 @@ result, err := client.Newsletter.SubscribersHistory(ctx, newsman.NewsletterSubsc
     "action": "view",
     "date": "13 Mar 2018, 17:11",
     "email": "email1@example.com",
+    "history_id": "a0c4e2d8-ad6c-11e9-9f3a-1b2c3d4e5f60",
     "newsletter_id": 10001,
     "newsletter_subject": "My Subject 1",
     "subscriber_id": "100001",
@@ -902,6 +904,7 @@ result, err := client.Newsletter.SubscribersHistory(ctx, newsman.NewsletterSubsc
     "action": "view",
     "date": "13 Mar 2018, 17:10",
     "email": "email2@example.com",
+    "history_id": "5af6e810-ad6c-11e9-8b1d-1b2c3d4e5f60",
     "newsletter_id": 10002,
     "newsletter_subject": "My Subject 2",
     "subscriber_id": "100002",
@@ -916,7 +919,8 @@ result, err := client.Newsletter.SubscribersHistory(ctx, newsman.NewsletterSubsc
 | 407 | Missing required param count |
 | 407 | Missing required param before_timestamp |
 | 131 | No such newsletter with ID: %s. |
-| 12 | Count cannot be higher than 5000 |
+| 12 | Count must be between 1 and 5000 |
+| 12 | Invalid before_timestamp: use seconds with an optional fraction, or a history_id |
 | 131 | No such newsletter with ID: %s |
 
 ## newsletter.updateProp

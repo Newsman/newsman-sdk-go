@@ -68,6 +68,15 @@ func TestDoesNotWaitForExemptOperationsOrOtherBuckets(t *testing.T) {
 	}
 }
 
+func TestTheOrderBatchesShareALimitOfThirtyCallsAMinute(t *testing.T) {
+	want := RateLimit{Bucket: "remarketing.saveOrders,remarketing.saveOrdersFromXML", Calls: 30, Seconds: 60}
+	for _, id := range []string{"remarketing.saveOrders", "remarketing.saveOrdersFromXML"} {
+		if r := OperationRateLimit(id); r == nil || *r != want {
+			t.Fatal(id, r)
+		}
+	}
+}
+
 func TestRefusesAWaitLongerThanTheLongestItAcceptsAndDoesNotCountIt(t *testing.T) {
 	l, clock := limiter(t, 0.5, time.Minute)
 	for i := 0; i < 15; i++ {

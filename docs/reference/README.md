@@ -1,7 +1,7 @@
 # API reference
 
 Generated from the NewsMAN API description by `go run ./internal/genref`; do not edit by
-hand. 212 operations in 17 namespaces.
+hand. 218 operations in 17 namespaces.
 
 Each operation shows its call, its parameters, its answer and the error codes NewsMAN
 documents for it.
@@ -40,7 +40,7 @@ in the terminal (`newsman describe <operation>`).
 | [feeds](feeds.md) | `client.Feeds` | 19 |
 | [import](import.md) | `client.Import` | 5 |
 | [integration](integration.md) | `client.Integration` | 3 |
-| [list](list.md) | `client.List` | 17 |
+| [list](list.md) | `client.List` | 18 |
 | [newsletter](newsletter.md) | `client.Newsletter` | 23 |
 | [remarketing](remarketing.md) | `client.Remarketing` | 6 |
 | [segment](segment.md) | `client.Segment` | 14 |
@@ -48,6 +48,6 @@ in the terminal (`newsman describe <operation>`).
 | [subscriber](subscriber.md) | `client.Subscriber` | 24 |
 | [transactional](transactional.md) | `client.Transactional` | 18 |
 | [webhook](webhook.md) | `client.Webhook` | 3 |
-| [whatsapp](whatsapp.md) | `client.Whatsapp` | 17 |
+| [whatsapp](whatsapp.md) | `client.Whatsapp` | 22 |
 
 The full API documentation is at <https://api.newsman.app/docs/en>.

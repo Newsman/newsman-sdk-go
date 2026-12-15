@@ -47,7 +47,7 @@ result, err := client.Subscriber.AddTag(ctx, newsman.SubscriberAddTagParams{
 | Parameter | Go field | Type | Required | Description |
 |---|---|---|---|---|
 | `subscriber_id` | `SubscriberID any` | integer or string | yes | The ID of the subscriber for which to set the tag Example: `75002` |
-| `tag` | `Tag string` | string | yes | String representing the tag name. Example: `tag1` |
+| `tag` | `Tag string` | string | yes | String representing the tag name. It cannot start with `tag_`. Example: `tag1` |
 
 **Answer:** boolean. boolean True if update was ok, false otherwise
 
@@ -66,6 +66,7 @@ true
 | 121 | Could not load subscriber |
 | 124 | INTERNAL ERROR / Could not update props |
 | 124 | No tag specified |
+| 124 | Tag names cannot start with tag_ |
 
 ## subscriber.addTags
 
@@ -85,7 +86,7 @@ result, err := client.Subscriber.AddTags(ctx, newsman.SubscriberAddTagsParams{
 | Parameter | Go field | Type | Required | Description |
 |---|---|---|---|---|
 | `subscriber_id` | `SubscriberID any` | integer or string | yes | The ID of the subscriber for which to set the tags Example: `75002` |
-| `tags` | `Tags any` | array | yes | Array with tags. Example: `["tag1", "tag2"]` |
+| `tags` | `Tags any` | array | yes | Array with tags. A tag name cannot start with `tag_`. Example: `["tag1", "tag2"]` |
 
 **Answer:** boolean. boolean True if update was ok, false otherwise
 
@@ -104,6 +105,7 @@ true
 | 121 | Could not load subscriber |
 | 124 | INTERNAL ERROR / Could not update props |
 | 124 | No tags specified |
+| 124 | Tag names cannot start with tag_ |
 
 ## subscriber.addToSegment
 
@@ -375,7 +377,7 @@ result, err := client.Subscriber.GetSubscribersBatch(ctx, newsman.SubscriberGetS
 
 | Parameter | Go field | Type | Required | Description |
 |---|---|---|---|---|
-| `list_id` | `ListID any` | integer or string | yes | The ID of the list to which belong the subscribers whose props are to be updated Example: `407` |
+| `list_id` | `ListID any` | integer or string | yes | The ID of the list to which the subscribers belong Example: `407` |
 | `subscribers` | `Subscribers any` | array | yes | Array containing emails or subscriber ids Example: `["john.doe@example.com", "jane.doe@example.com"]` |
 
 **Answer:** array. array containing data for the found subscribers
@@ -639,7 +641,7 @@ result, err := client.Subscriber.RemoveTag(ctx, newsman.SubscriberRemoveTagParam
 | Parameter | Go field | Type | Required | Description |
 |---|---|---|---|---|
 | `subscriber_id` | `SubscriberID any` | integer or string | yes | The ID of the subscriber for which to set the tags Example: `75002` |
-| `tag` | `Tag string` | string | yes | The tag name. Example: `tag1` |
+| `tag` | `Tag string` | string | yes | The tag name. It cannot start with `tag_`. Example: `tag1` |
 
 **Answer:** boolean. boolean True if update was ok, false otherwise
 
@@ -657,6 +659,7 @@ true
 | 129 | Not allowed for subscriber with ID: %s |
 | 124 | No tag specified |
 | 124 | No tags specified |
+| 124 | Tag names cannot start with tag_ |
 
 ## subscriber.removeTags
 
@@ -676,7 +679,7 @@ result, err := client.Subscriber.RemoveTags(ctx, newsman.SubscriberRemoveTagsPar
 | Parameter | Go field | Type | Required | Description |
 |---|---|---|---|---|
 | `subscriber_id` | `SubscriberID any` | integer or string | yes | The ID of the subscriber for which to set the tags Example: `75002` |
-| `tags` | `Tags any` | array | yes | Array with tags. Example: `["tag1", "tag2"]` |
+| `tags` | `Tags any` | array | yes | Array with tags. A tag name cannot start with `tag_`. Example: `["tag1", "tag2"]` |
 
 **Answer:** boolean. boolean True if update was ok, false otherwise
 
@@ -693,6 +696,7 @@ true
 | 108 | Not allowed for list_id = %s |
 | 129 | Not allowed for subscriber with ID: %s |
 | 124 | No tags specified |
+| 124 | Tag names cannot start with tag_ |
 
 ## subscriber.saveSubscribe
 
